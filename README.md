@@ -2,6 +2,8 @@
 
 **We build what needs to stand.**
 
+→ **[ward.build](https://ward.build/)**
+
 The practice, not the products. Ward Constructions is the discipline behind the
 things built under it — 72, p_AI_lot, Omni, StayVague, WTVR/WNVR/WEXT.
 

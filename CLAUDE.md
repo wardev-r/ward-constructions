@@ -63,12 +63,28 @@ create a parallel long-lived branch, and do not point a host at anything but
 
 ## Domain
 
-Not yet wired. Per the standing hardline rule, the live URL gets set and
-confirmed loading **first**, not last — pick the domain, attach it to the host,
-and verify it serves before building further on this repo.
+**`ward.build`** — the canonical home. Owned on Cloudflare, so nameservers are
+already correct and DNS changes land in seconds-to-minutes. Both sheets declare
+it via `<link rel="canonical">` and `og:url`; if the domain ever changes, those
+tags change with it.
 
-If the host is Cloudflare Pages: the `.pages.dev` URL serves the same deploy and
-updates immediately, so use it to confirm a fix without waiting on DNS. DNS
-changes on a domain whose nameservers already point at Cloudflare land in
-seconds-to-minutes, not 48 hours — the 48-hour warning applies only to changing
-nameservers at the registrar.
+- `https://ward.build/` → A-001, the charter
+- `https://ward.build/lexicon.html` → A-000, the lexicon
+
+**Host: Cloudflare Pages, deploying from `main`.** Settings that matter — build
+command **empty**, build output directory **`/`**. This is static HTML; any build
+command will fail or emit nothing.
+
+**To confirm a change without waiting on DNS, open the `.pages.dev` URL.** It
+serves the exact same deploy, bypasses DNS entirely, and updates immediately.
+The custom domain is only a pointer at it.
+
+"Site can't be found" is almost always one of: the Pages custom domain isn't
+attached, SSL is still provisioning, or a stale/conflicting record sits on the
+apex. Check those in the dashboard — do not wait it out. The "up to 48 hours"
+warning applies **only** to changing nameservers at a registrar, which does not
+apply here.
+
+If the repo doesn't appear when connecting Pages to Git, the Cloudflare GitHub
+app is scoped to selected repositories and this one isn't in the list. Fix the
+connection's repo access — don't recreate the project.
