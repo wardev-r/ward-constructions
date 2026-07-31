@@ -59,6 +59,13 @@ npx wrangler deploy
 
 Note the printed `https://twilio-softphone.<subdomain>.workers.dev`.
 
+> **If this number already does something, read this first.** Pointing it
+> at the softphone replaces its current voice routing. If it forwards to a
+> desk, runs a menu, or hits an answering service, that stops the moment
+> the change lands. The script detects existing routing, saves it to a
+> `twilio-voice-config.*.bak` file with a restore command, and makes you
+> type `replace` before overwriting. SMS routing is never touched.
+
 **2. Provision Twilio.** Credentials come from your environment and are
 never written to disk. Get them from the Twilio Console dashboard.
 

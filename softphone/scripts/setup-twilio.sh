@@ -21,10 +21,12 @@ APP_NAME="${APP_NAME:-Softphone Browser Client}"
 KEY_NAME="${KEY_NAME:-Softphone Worker}"
 CRED_LIST_NAME="${CRED_LIST_NAME:-Softphone Devices}"
 WITH_SIP=0
+ASSUME_YES=0
 
 for arg in "$@"; do
   case "$arg" in
     --with-sip) WITH_SIP=1 ;;
+    --yes|-y) ASSUME_YES=1 ;;
     -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
   esac
@@ -105,6 +107,49 @@ else
 fi
 
 bold "5. Pointing ${NUMBER} at the worker"
+
+# This number may already be doing something. Capture the current voice
+# routing before touching it, so an existing flow can be put back.
+PREV_VOICE_URL="$(jq -r '.incoming_phone_numbers[0].voice_url // ""' <<<"$NUM_JSON")"
+PREV_VOICE_METHOD="$(jq -r '.incoming_phone_numbers[0].voice_method // "POST"' <<<"$NUM_JSON")"
+PREV_VOICE_APP="$(jq -r '.incoming_phone_numbers[0].voice_application_sid // ""' <<<"$NUM_JSON")"
+PREV_FALLBACK="$(jq -r '.incoming_phone_numbers[0].voice_fallback_url // ""' <<<"$NUM_JSON")"
+
+BACKUP="twilio-voice-config.$(date +%Y%m%d-%H%M%S).bak"
+{
+  echo "# Voice routing for ${NUMBER} (${NUM_SID}) before the softphone setup."
+  echo "# Restore with:"
+  echo "#   curl -u \"\$TWILIO_ACCOUNT_SID:\$TWILIO_AUTH_TOKEN\" -X POST \\"
+  echo "#     --data-urlencode 'VoiceUrl=${PREV_VOICE_URL}' \\"
+  echo "#     --data-urlencode 'VoiceMethod=${PREV_VOICE_METHOD}' \\"
+  echo "#     --data-urlencode 'VoiceApplicationSid=${PREV_VOICE_APP}' \\"
+  echo "#     --data-urlencode 'VoiceFallbackUrl=${PREV_FALLBACK}' \\"
+  echo "#     ${API}/Accounts/\$TWILIO_ACCOUNT_SID/IncomingPhoneNumbers/${NUM_SID}.json"
+  echo
+  jq '.incoming_phone_numbers[0]' <<<"$NUM_JSON"
+} > "$BACKUP"
+ok "Saved current routing to ${BACKUP}"
+
+# Warn loudly before replacing a live flow. A number that already answers
+# calls some other way will stop doing so the moment this is overwritten.
+if [[ -n "$PREV_VOICE_URL" || -n "$PREV_VOICE_APP" ]]; then
+  echo
+  printf '\033[33m  ! %s already routes calls somewhere:\033[0m\n' "$NUMBER"
+  [[ -n "$PREV_VOICE_URL" ]] && info "voice URL : ${PREV_VOICE_URL}"
+  [[ -n "$PREV_VOICE_APP" ]] && info "TwiML app : ${PREV_VOICE_APP}"
+  info "Pointing it at the softphone REPLACES that. Whatever it does"
+  info "today — forwarding, a menu, an answering service — will stop."
+  echo
+  if [[ "$ASSUME_YES" != "1" ]]; then
+    if [[ -t 0 ]]; then
+      read -r -p "  Replace it? Type 'replace' to continue: " CONFIRM
+      [[ "$CONFIRM" == "replace" ]] || die "Left ${NUMBER} untouched."
+    else
+      die "Refusing to replace live routing without a terminal. Re-run with --yes if you are sure."
+    fi
+  fi
+fi
+
 tw POST "/IncomingPhoneNumbers/${NUM_SID}.json" \
   "VoiceUrl=${WORKER_URL}/voice/inbound" "VoiceMethod=POST" >/dev/null
 ok "Inbound calls -> ${WORKER_URL}/voice/inbound"

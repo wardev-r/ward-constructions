@@ -1,5 +1,6 @@
 node_modules/
 .wrangler/
+twilio-voice-config.*.bak
 .dev.vars
 .env
 .env.*
